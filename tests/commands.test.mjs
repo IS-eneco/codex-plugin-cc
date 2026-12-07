@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import os from "node:os";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -6,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PLUGIN_ROOT = path.join(ROOT, "plugins", "codex");
+const COMPANION = path.join(PLUGIN_ROOT, "scripts", "codex-companion.mjs");
 
 function read(relativePath) {
   return fs.readFileSync(path.join(PLUGIN_ROOT, relativePath), "utf8");
@@ -145,4 +148,28 @@ test("IS-eneco stage 1 build rejects the review gate flags", () => {
   const source = read("scripts/codex-companion.mjs");
   assert.match(source, /not part of the IS-eneco stage 1 build/);
   assert.doesNotMatch(source, /setConfig\(workspaceRoot, "stopReviewGate"/);
+});
+
+test("IS-eneco stage 1 build blocks the task and transfer subcommands", () => {
+  // IS-eneco modification (ADR-077 stage 1): guards the code-level block against an upstream merge
+  // silently restoring delegation. buildEnv() opts the upstream tests in, so this test must not use it.
+  const env = { ...process.env };
+  delete env.CODEX_COMPANION_ISENECO_ALLOW_DELEGATION;
+
+  for (const subcommand of ["task", "transfer"]) {
+    const result = spawnSync(process.execPath, [COMPANION, subcommand, "do something"], {
+      cwd: os.tmpdir(),
+      env,
+      encoding: "utf8"
+    });
+    assert.notEqual(result.status, 0, `${subcommand} should be rejected`);
+    assert.match(result.stderr, /disabled in the IS-eneco stage 1/);
+  }
+});
+
+test("IS-eneco stage 1 usage text does not advertise the blocked subcommands", () => {
+  const source = read("scripts/codex-companion.mjs");
+  const usage = source.slice(source.indexOf("Usage:"), source.indexOf("Usage:") + 1200);
+  assert.doesNotMatch(usage, /codex-companion\.mjs task /);
+  assert.doesNotMatch(usage, /codex-companion\.mjs transfer /);
 });
