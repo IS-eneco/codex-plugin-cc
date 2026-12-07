@@ -8,11 +8,16 @@ This repository is a fork of [openai/codex-plugin-cc](https://github.com/openai/
 
 1. 実装を委譲する rescue（`agents/codex-rescue.md`・`commands/rescue.md`）と、関連するスキル（`skills/codex-cli-runtime`・`skills/gpt-5-4-prompting`）を削除した。上流の rescue は既定で書込み可（`--write`）であり、Claude からの自発的な委譲を促す記述がある。
 2. Claude のセッション記録を Codex へ渡す `commands/transfer.md` を削除し、SessionStart フックがセッション記録のパスを環境に書き出す処理を止めた（`scripts/session-lifecycle-hook.mjs`）。
-3. 停止時のレビューゲート（Stop フック）を `hooks/hooks.json` から外した。
+3. 停止時のレビューゲートを外した。`hooks/hooks.json` の Stop フックを削除し、`/codex:setup --enable-review-gate`・`--disable-review-gate` は受け付けずエラーを返すようにした（受け付けたまま発火しない状態を避けるため）。`scripts/stop-review-gate-hook.mjs` と `prompts/stop-review-gate.md` はファイルとして残るが、どこからも呼ばれない。README の該当節も書き換えた。
 4. marketplace 名を `is-eneco-codex`、版を `1.0.6-iseneco.1` とした（`.claude-plugin/marketplace.json`・`plugins/codex/.claude-plugin/plugin.json`）。
-5. 上記に合わせてテスト（`tests/commands.test.mjs`・`tests/runtime.test.mjs`）を改めた。
+5. 上記に合わせてテストを改めた（`tests/commands.test.mjs`・`tests/runtime.test.mjs`）。削除した入口が戻らないことと、README が上流の案内に戻らないことを検証する試験を加え、レビューゲートを有効にして動きを見る4件の試験は、ゲートとともに削除した。
+6. 版を4ファイル（`package.json`・`package-lock.json`・`plugins/codex/.claude-plugin/plugin.json`・`.claude-plugin/marketplace.json`）で `1.0.6-iseneco.1` に揃えた（`npm run check-version` は CI に含まれないため、版を変えるときは4ファイル同時に更新する）。
 
-`scripts/codex-companion.mjs` の `task`・`transfer` サブコマンドはコードに残っている（上流のテストとの整合のため）。段階1では、Claude Code の個人設定の permissions で `Bash(node *codex-companion.mjs task*)` と `Bash(node *codex-companion.mjs transfer*)` を deny にして使う。
+`scripts/codex-companion.mjs` の `task`・`transfer` サブコマンドはコードに残り、実行するとエラーを返す（`main` の分岐で拒否する）。これを起動する利用者向けの入口（rescue・transfer コマンドとスキル）は削除済みであり、多層防御として段階1では Claude Code の個人設定の permissions でも deny にする。
+
+permissions のパターンは、実際の呼出文字列がパスを引用符で囲む形（`node "${CLAUDE_PLUGIN_ROOT}/scripts/codex-companion.mjs" task ...`）であるため、`Bash(node *codex-companion.mjs* task*)` のように引用符をまたげる形にする。deny が実際に効くかは R1 の PC で確認する（未検証）。
+
+段階1の前提となる設定（permissions・Codex 側の設定）の正本は、`IS-eneco/claude-workspace` の ADR-077 と段階1の実施 PR にある。
 
 ## 上流の取り込み
 

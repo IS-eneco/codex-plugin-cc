@@ -117,12 +117,32 @@ test("setup command can offer Codex install and still points users to codex logi
   const setup = read("commands/setup.md");
   const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
 
-  assert.match(setup, /argument-hint:\s*'\[--enable-review-gate\|--disable-review-gate\]'/);
   assert.match(setup, /AskUserQuestion/);
   assert.match(setup, /npm install -g @openai\/codex/);
   assert.match(setup, /codex-companion\.mjs" setup --json \$ARGUMENTS/);
   assert.match(readme, /!codex login/);
   assert.match(readme, /offer to install Codex for you/i);
-  assert.match(readme, /\/codex:setup --enable-review-gate/);
-  assert.match(readme, /\/codex:setup --disable-review-gate/);
+  // IS-eneco modification (ADR-077 stage 1): the stop-time review gate is not part of this build.
+  assert.match(readme, /The stop-time review gate of the upstream plugin is not part of this build/);
+});
+
+test("IS-eneco stage 1 docs do not advertise the removed entry points", () => {
+  // IS-eneco modification (ADR-077 stage 1): guards against the upstream README returning.
+  const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
+  const setup = read("commands/setup.md");
+  const status = read("commands/status.md");
+
+  assert.doesNotMatch(readme, /### `\/codex:rescue`/);
+  assert.doesNotMatch(readme, /### `\/codex:transfer`/);
+  assert.match(readme, /\/plugin marketplace add IS-eneco\/codex-plugin-cc/);
+  assert.match(readme, /\/plugin install codex@is-eneco-codex/);
+  assert.doesNotMatch(readme, /marketplace add openai\/codex-plugin-cc/);
+  assert.doesNotMatch(setup, /review-gate/);
+  assert.doesNotMatch(status, /review-gate/);
+});
+
+test("IS-eneco stage 1 build rejects the review gate flags", () => {
+  const source = read("scripts/codex-companion.mjs");
+  assert.match(source, /not part of the IS-eneco stage 1 build/);
+  assert.doesNotMatch(source, /setConfig\(workspaceRoot, "stopReviewGate"/);
 });
