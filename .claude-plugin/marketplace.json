@@ -1,17 +1,17 @@
 {
-  "name": "openai-codex",
+  "name": "is-eneco-codex",
   "owner": {
-    "name": "OpenAI"
+    "name": "IS-eneco (fork of OpenAI codex-plugin-cc)"
   },
   "metadata": {
-    "description": "Codex plugins to use in Claude Code for delegation and code review.",
-    "version": "1.0.6"
+    "description": "IS-eneco fork of OpenAI codex-plugin-cc, pinned and reduced for ADR-077 stage 1.",
+    "version": "1.0.6-iseneco.1"
   },
   "plugins": [
     {
       "name": "codex",
-      "description": "Use Codex from Claude Code to review code or delegate tasks.",
-      "version": "1.0.6",
+      "description": "Use Codex from Claude Code to review code (read-only review only).",
+      "version": "1.0.6-iseneco.1",
       "author": {
         "name": "OpenAI"
       },

@@ -1,7 +1,7 @@
 {
   "name": "codex",
-  "version": "1.0.6",
-  "description": "Use Codex from Claude Code to review code or delegate tasks.",
+  "version": "1.0.6-iseneco.1",
+  "description": "Use Codex from Claude Code to review code (IS-eneco stage 1 build: read-only review only).",
   "author": {
     "name": "OpenAI"
   }

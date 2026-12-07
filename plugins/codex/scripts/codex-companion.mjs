@@ -30,7 +30,6 @@ import {
   generateJobId,
   getConfig,
   listJobs,
-  setConfig,
   upsertJob,
   writeJobFile
 } from "./lib/state.mjs";
@@ -76,11 +75,9 @@ function printUsage() {
   console.log(
     [
       "Usage:",
-      "  node scripts/codex-companion.mjs setup [--enable-review-gate|--disable-review-gate] [--json]",
+      "  node scripts/codex-companion.mjs setup [--json]",
       "  node scripts/codex-companion.mjs review [--wait|--background] [--base <ref>] [--scope <auto|working-tree|branch>]",
       "  node scripts/codex-companion.mjs adversarial-review [--wait|--background] [--base <ref>] [--scope <auto|working-tree|branch>] [focus text]",
-      "  node scripts/codex-companion.mjs task [--background] [--write] [--resume-last|--resume|--fresh] [--model <model|spark>] [--effort <none|minimal|low|medium|high|xhigh>] [prompt]",
-      "  node scripts/codex-companion.mjs transfer [--source <claude-jsonl>] [--json]",
       "  node scripts/codex-companion.mjs status [job-id] [--all] [--json]",
       "  node scripts/codex-companion.mjs result [job-id] [--json]",
       "  node scripts/codex-companion.mjs cancel [job-id] [--json]"
@@ -195,9 +192,7 @@ async function buildSetupReport(cwd, actionsTaken = []) {
     nextSteps.push("Run `!codex login`.");
     nextSteps.push("If browser login is blocked, retry with `!codex login --device-auth` or `!codex login --with-api-key`.");
   }
-  if (!config.stopReviewGate) {
-    nextSteps.push("Optional: run `/codex:setup --enable-review-gate` to require a fresh review before stop.");
-  }
+  // IS-eneco modification (ADR-077 stage 1): the stop-time review gate is not part of this build.
 
   return {
     ready: nodeStatus.available && codexStatus.available && authStatus.loggedIn,
@@ -215,24 +210,20 @@ async function buildSetupReport(cwd, actionsTaken = []) {
 async function handleSetup(argv) {
   const { options } = parseCommandInput(argv, {
     valueOptions: ["cwd"],
-    booleanOptions: ["json", "enable-review-gate", "disable-review-gate"]
+    booleanOptions: ["json", "enable-review-gate", "disable-review-gate"]  // the gate flags are rejected below
   });
 
-  if (options["enable-review-gate"] && options["disable-review-gate"]) {
-    throw new Error("Choose either --enable-review-gate or --disable-review-gate.");
+  // IS-eneco modification (ADR-077 stage 1): the stop-time review gate is removed from hooks.json,
+  // so the flags that would toggle it are rejected rather than silently stored.
+  if (options["enable-review-gate"] || options["disable-review-gate"]) {
+    throw new Error(
+      "The stop-time review gate is not part of the IS-eneco stage 1 build, so --enable-review-gate and --disable-review-gate are unavailable."
+    );
   }
 
   const cwd = resolveCommandCwd(options);
   const workspaceRoot = resolveCommandWorkspace(options);
   const actionsTaken = [];
-
-  if (options["enable-review-gate"]) {
-    setConfig(workspaceRoot, "stopReviewGate", true);
-    actionsTaken.push(`Enabled the stop-time review gate for ${workspaceRoot}.`);
-  } else if (options["disable-review-gate"]) {
-    setConfig(workspaceRoot, "stopReviewGate", false);
-    actionsTaken.push(`Disabled the stop-time review gate for ${workspaceRoot}.`);
-  }
 
   const finalReport = await buildSetupReport(cwd, actionsTaken);
   outputResult(options.json ? finalReport : renderSetupReport(finalReport), options.json);
@@ -1021,6 +1012,16 @@ async function handleCancel(argv) {
   outputCommandResult(payload, renderCancelReport(nextJob), options.json);
 }
 
+// IS-eneco modification (ADR-077 stage 1).
+function assertDelegationAllowed(subcommand) {
+  if (process.env.CODEX_COMPANION_ISENECO_ALLOW_DELEGATION === "1") {
+    return;
+  }
+  throw new Error(
+    `Subcommand "${subcommand}" is disabled in the IS-eneco stage 1 (read-only review) build. See IS-ENECO.md.`
+  );
+}
+
 async function main() {
   const [subcommand, ...argv] = process.argv.slice(2);
   if (!subcommand || subcommand === "help" || subcommand === "--help") {
@@ -1040,11 +1041,17 @@ async function main() {
         reviewName: "Adversarial Review"
       });
       break;
+    // IS-eneco modification (ADR-077 stage 1): delegation (task) and session transfer are blocked
+    // in this build. The upstream implementations are kept so that the upstream tests still run;
+    // they are reachable only when CODEX_COMPANION_ISENECO_ALLOW_DELEGATION=1 is set explicitly.
     case "task":
-      await handleTask(argv);
-      break;
     case "transfer":
-      await handleTransfer(argv);
+      assertDelegationAllowed(subcommand);
+      if (subcommand === "task") {
+        await handleTask(argv);
+      } else {
+        await handleTransfer(argv);
+      }
       break;
     case "task-worker":
       await handleTaskWorker(argv);
