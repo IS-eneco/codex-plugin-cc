@@ -1,3 +1,5 @@
+> IS-eneco fork: pinned to upstream v1.0.6 and reduced to read-only review for ADR-077 stage 1. See [IS-ENECO.md](IS-ENECO.md) for the modifications.
+
 # Codex plugin for Claude Code
 
 Use Codex from inside Claude Code for code reviews or to delegate tasks to Codex.
