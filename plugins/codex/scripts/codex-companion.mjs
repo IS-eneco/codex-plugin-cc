@@ -1014,6 +1014,16 @@ async function handleCancel(argv) {
   outputCommandResult(payload, renderCancelReport(nextJob), options.json);
 }
 
+// IS-eneco modification (ADR-077 stage 1).
+function assertDelegationAllowed(subcommand) {
+  if (process.env.CODEX_COMPANION_ISENECO_ALLOW_DELEGATION === "1") {
+    return;
+  }
+  throw new Error(
+    `Subcommand "${subcommand}" is disabled in the IS-eneco stage 1 (read-only review) build. See IS-ENECO.md.`
+  );
+}
+
 async function main() {
   const [subcommand, ...argv] = process.argv.slice(2);
   if (!subcommand || subcommand === "help" || subcommand === "--help") {
@@ -1033,11 +1043,17 @@ async function main() {
         reviewName: "Adversarial Review"
       });
       break;
+    // IS-eneco modification (ADR-077 stage 1): delegation (task) and session transfer are blocked
+    // in this build. The upstream implementations are kept so that the upstream tests still run;
+    // they are reachable only when CODEX_COMPANION_ISENECO_ALLOW_DELEGATION=1 is set explicitly.
     case "task":
-      await handleTask(argv);
-      break;
     case "transfer":
-      await handleTransfer(argv);
+      assertDelegationAllowed(subcommand);
+      if (subcommand === "task") {
+        await handleTask(argv);
+      } else {
+        await handleTransfer(argv);
+      }
       break;
     case "task-worker":
       await handleTaskWorker(argv);

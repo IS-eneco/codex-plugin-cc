@@ -653,6 +653,9 @@ export function buildEnv(binDir) {
   const sep = process.platform === "win32" ? ";" : ":";
   return {
     ...process.env,
+    // IS-eneco modification (ADR-077 stage 1): the upstream task/transfer tests exercise code
+    // paths that the shipped build blocks, so they opt in explicitly here.
+    CODEX_COMPANION_ISENECO_ALLOW_DELEGATION: "1",
     PATH: `${binDir}${sep}${process.env.PATH}`
   };
 }

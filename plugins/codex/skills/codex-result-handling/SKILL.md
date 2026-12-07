@@ -3,6 +3,7 @@ name: codex-result-handling
 description: Internal guidance for presenting Codex helper output back to the user
 user-invocable: false
 ---
+<!-- IS-eneco modification (ADR-077 stage 1): rescue-specific wording generalized to any Codex run. -->
 
 # Codex Result Handling
 

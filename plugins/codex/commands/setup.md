@@ -2,6 +2,7 @@
 description: Check whether the local Codex CLI is ready
 allowed-tools: Bash(node:*), Bash(npm:*), AskUserQuestion
 ---
+<!-- IS-eneco modification (ADR-077 stage 1): the stop-time review gate flags were removed. -->
 
 Run:
 
